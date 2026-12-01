@@ -13,10 +13,11 @@ def _p(name, ros, espn_avg, owner, games_left=50.0, espn_games=10, **extra):
             "espn_avg": espn_avg, "espn_games": espn_games, "rostered_by": owner, "positions": POS, **extra}
 
 
-def test_espn_value_uses_projection_for_tiny_samples():
+def test_espn_value_blends_average_with_projection():
     hurt = _p("Hurt", 1500, -2.0, "T", espn_games=1, espn_proj_avg=30.0)
-    assert trades.espn_value(hurt) == 30.0 * 50.0
-    assert trades.espn_value(_p("Vet", 1500, 40.0, "T")) == 40.0 * 50.0
+    assert trades.espn_value(hurt) == 30.0 * 50.0            # tiny sample: projection only
+    slumping_star = _p("Star", 1500, 26.0, "T", espn_proj_avg=38.0)
+    assert trades.espn_value(slumping_star) == 32.0 * 50.0   # reputation still counts
 
 
 def test_open_spot_is_worth_the_lesser_of_free_agent_and_your_cut():
@@ -49,3 +50,11 @@ def test_find_keeps_bands_caps_and_untouchables():
     assert len({tuple(t["get"]) for t in found}) == len(found) <= trades.MAX_PER_TEAM
     blocked = trades.find(rows, "Me", {"Target"}, untouchables={f"M{i}" for i in range(10)})
     assert blocked == []
+
+
+def test_no_player_of_mine_appears_in_more_than_three_ideas():
+    mine = [_p("Sell", 1000, 40, "Me")] + [_p(f"M{i}", 1500 + 10 * i, 30, "Me") for i in range(9)]
+    teams = {f"T{k}": [_p(f"T{k}x{i}", 1050, 25, f"T{k}") for i in range(10)] for k in range(5)}
+    rows = mine + [p for ps in teams.values() for p in ps]
+    found = trades.find(rows, "Me", universe={p["name"] for ps in teams.values() for p in ps})
+    assert sum("Sell" in t["give"] for t in found) <= trades.MAX_PER_PLAYER

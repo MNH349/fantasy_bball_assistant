@@ -83,11 +83,15 @@ launchctl load ~/Library/LaunchAgents/com.tftaddict.fba-dashboard.plist
 If the Mac is shut down at 08:00 that day's run is skipped; the dashboard runs it
 automatically the next time you open it (or click **Refresh now**).
 
-### Untouchables
+### Your two player lists
 
-To keep players out of trade suggestions, list them one per line in
-`untouchables.txt` at the project root. It's gitignored — this repo is public and
-the list is strategy.
+Both live at the project root, one player per line (`#` for comments), and are
+gitignored — this repo is public and the lists are strategy.
+
+- `core_players.txt` — players the streaming planner never drops. Everyone else
+  on the active roster is a streamer spot. Without the file, your 2 weakest
+  players are the streamer spots.
+- `untouchables.txt` — players never offered in trade suggestions.
 
 ### Dashboard on your phone (Tailscale)
 
@@ -128,7 +132,7 @@ The Mac has to be on and awake for the phone to reach it.
 - `fba/planner.py` — the week's streaming plan within the adds limit.
 - `fba/trades.py` — two-way trade assessment and the trade finder.
 - `fba/inseason_report.py` — the daily report and the weekly top 100.
-- `dashboard.py` — the Streamlit dashboard.
+- `dashboard.py` + `dashboard.css` — the Streamlit dashboard (theme in `.streamlit/config.toml`).
 - `scripts/` — runnable entry points (`diagnostics`, `draft_board`,
   `daily_update`, `evaluate_trade`).
 
@@ -145,16 +149,23 @@ strength so injury history can't outweigh per-game production) and **Week** (per
 in the current Mon–Sun period; zeroed for players who are OUT). DARKO's **DPM** is
 shown as a trend signal only — it never drives the fantasy-points value.
 
-**Streaming plan.** Your 2 lowest players (average rank of FP/G and ROS) are
-streamer spots; core spots only change for ROS upgrades. Each night is projected
-per player (FP/G adjusted for half of injured teammates' minutes and for opponent
-pace). The planner maps your open starting slots night by night and picks the
-pickups that add the most lineup points through Sunday within the 7 adds per
-matchup, each worth at least +8 points. OUT core players go to IR first.
+**Streaming plan.** Everyone active who isn't on your core list is a streamer
+spot. Each night is projected per player: FP/G, plus half of an injured
+teammate's minutes — sent to the teammates his latest ESPN news names ("expanded
+opportunities for…"), otherwise spread across his position — and opponent pace.
+The planner maps your open starting slots night by night and spends all 7 adds
+per matchup on whatever puts the most extra games into your lineup (adds don't
+carry over, so there's no minimum gain), timing each add just before the
+player's first game. Any free agent on a standard contract can be a pickup. OUT
+core players go to IR first.
 
 **Trades.** Each trade is judged on our ROS value for you (+3% to +15%) and on
-ESPN's season averages for them (no worse than −2%). An open roster spot counts
-as the lesser of the best free agent and whoever you'd otherwise cut for him.
+what they see in ESPN — season average and ESPN's projection, half each — for
+them (no worse than −2%). Deals run from 1-for-1 to 2-for-2; anyone but your
+untouchables can go. Up to 15 ideas, at most 3 per team and 3 per player of
+yours, with 5 slots kept for deals involving a top-30 player. An open roster
+spot counts as the lesser of the best free agent and whoever you'd otherwise
+cut for him.
 
 ## Data sources & caveats
 

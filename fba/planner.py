@@ -5,23 +5,26 @@ Two facts drive it:
     eligible for exists; on a crowded night he sits on your bench for nothing.
   - One add can cover several open nights.
 So the planner maps your starting lineup night by night, then greedily picks the
-pickup — a free agent into one of your 2 streamer spots — that adds the most
-starting-lineup points over the rest of the week, and repeats while adds remain
-and each move clears the swap threshold. Core players are never dropped; an OUT
-core player goes to IR first when an IR spot is open, which frees a roster spot
-without spending a drop.
+pickup — a free agent into one of your streamer spots — that adds the most
+starting-lineup points over the rest of the week, and repeats until the adds run
+out. Adds don't carry over, so any move that puts one more game into the lineup
+is worth making; there's no minimum gain. Streamer spots are everyone active
+who isn't on your core list (core_players.txt), or your 2 weakest players if
+there's no list. Core players are never dropped; an OUT core player goes to IR
+first when an IR spot is open, which frees a roster spot without a drop.
 """
 from __future__ import annotations
 
 from typing import Iterable, Mapping
 
+from fba import names
+
 LINEUP_SLOTS = ("PG", "SG", "SF", "PF", "C", "G", "F", "UT", "UT", "UT")
 ACTIVE_ROSTER = 13
 IR_SLOTS = 2
-STREAMER_SPOTS = 2
+STREAMER_SPOTS = 2        # used only when there's no core list
 ADDS_PER_MATCHUP = 7
-SWAP_THRESHOLD = 8.0      # projected points a move must add to be worth an add
-CANDIDATE_POOL = 30       # free agents considered, by projected points this week
+CANDIDATE_POOL = 40       # free agents considered, by projected points this week
 INACTIVE = {"OUT", "SUSPENSION", "INJURY_RESERVE"}
 
 
@@ -85,17 +88,21 @@ def plan_week(
     days: list[str],
     adds_used: int,
     active_count: int | None = None,
+    core_list: set[str] | None = None,
 ) -> dict:
     """Plan this matchup's pickups from `days[0]` (today) through Sunday.
 
     `mine`/`free` are valued rows with `positions`, `lineup_slot`, `injury` and
     (for free agents) `waiver_until`; `proj` is {name: {day: projected FP}};
     `active_count` is how many non-IR players ESPN shows on my roster (defaults
-    to the non-IR rows in `mine`).
+    to the non-IR rows in `mine`); `core_list` is normalized names never dropped.
     """
     on_ir = [r for r in mine if r.get("lineup_slot") == "IR"]
     active = [r for r in mine if r.get("lineup_slot") != "IR"]
-    streamers = streamer_spots(active)
+    if core_list:
+        streamers = [r["name"] for r in active if names.normalize(r["name"]) not in core_list]
+    else:
+        streamers = streamer_spots(active)
     core = [r for r in active if r["name"] not in streamers]
     ir_moves = sorted((r for r in core if r.get("injury") in INACTIVE),
                       key=lambda r: r["value_ros"], reverse=True)[:max(0, IR_SLOTS - len(on_ir))]
@@ -109,10 +116,10 @@ def plan_week(
     core_names = [r["name"] for r in core]
     memo: dict = {}
 
-    def lineup(k: int, names: tuple[str, ...]) -> tuple[float, int]:
-        key = (k, names)
+    def lineup(k: int, roster: tuple[str, ...]) -> tuple[float, int]:
+        key = (k, roster)
         if key not in memo:
-            memo[key] = best_lineup((proj.get(n, {}).get(days[k], 0.0), elig.get(n, frozenset())) for n in names)
+            memo[key] = best_lineup((proj.get(n, {}).get(days[k], 0.0), elig.get(n, frozenset())) for n in roster)
         return memo[key]
 
     def roster_on(k: int, swap: tuple[int, str] | None = None) -> tuple[str, ...]:
@@ -131,7 +138,9 @@ def plan_week(
     while adds_left > 0:
         best = None
         for s in range(len(spots)):
-            for k in range(len(days)):
+            # Latest day first: on equal gain, adding just before his first game
+            # keeps the spot free for an earlier pickup.
+            for k in reversed(range(len(days))):
                 seg = _segment(holders[s], k)
                 for fa in pool:
                     name = fa["name"]
@@ -142,7 +151,7 @@ def plan_week(
                     gain = sum(lineup(j, roster_on(j, (s, name)))[0] - base[j] for j in seg)
                     if best is None or gain > best[0]:
                         best = (gain, s, k, seg, fa)
-        if best is None or best[0] < SWAP_THRESHOLD:
+        if best is None or best[0] <= 0:
             break
         gain, s, k, seg, fa = best
         dropped = holders[s][k]
@@ -154,9 +163,12 @@ def plan_week(
         moves.append({"spot": s, "day": days[k], "add": fa["name"], "add_team": fa.get("pro_team"),
                       "drop": dropped, "gain": round(gain, 1)})
 
-    # A later move can cut short an earlier pickup's stay, so list each pickup's
-    # projected games from the final plan.
+    # Moves are picked by value, not date, so a later pick can land earlier in
+    # the week. Read each move's drop and games from the final plan: the drop is
+    # whoever held that spot the day before.
     for m in moves:
+        k = days.index(m["day"])
+        m["drop"] = holders[m["spot"]][k - 1] if k > 0 else spots[m["spot"]]
         held = [j for j in range(len(days)) if holders[m["spot"]][j] == m["add"]]
         m["games"] = {days[j]: proj.get(m["add"], {}).get(days[j], 0.0)
                       for j in held if proj.get(m["add"], {}).get(days[j], 0.0)}

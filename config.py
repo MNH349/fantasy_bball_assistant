@@ -18,6 +18,9 @@ HISTORY_DB = DATA_CACHE_DIR / "history.db"
 # One player name per line; the trade finder never offers them. Gitignored —
 # the repo is public and this list is strategy.
 UNTOUCHABLES_FILE = PROJECT_ROOT / "untouchables.txt"
+# Players the streaming planner never drops; everyone else active is a streamer
+# spot. Gitignored for the same reason.
+CORE_PLAYERS_FILE = PROJECT_ROOT / "core_players.txt"
 
 load_dotenv(PROJECT_ROOT / ".env")
 

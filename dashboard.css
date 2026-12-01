@@ -1,0 +1,112 @@
+/* Fantasy Assistant — arena scoreboard over a box score.
+   The scoreboard band is the one loud element; everything else stays quiet. */
+:root {
+  --navy: #13294B;      /* court navy: ink, scoreboard */
+  --amber: #FFB81C;     /* scoreboard numerals, only ever on navy */
+  --orange: #BF4510;    /* ball orange: actions */
+  --maple: #F1E3C6;     /* hardwood: table headers, your rows */
+  --slate: #5B6B82;     /* secondary text */
+  --board-label: #B9C4D6;
+  --display: "Big Shoulders Display", "Barlow", sans-serif;
+}
+
+/* Streamlit's default top padding wastes the first screen on a phone */
+[data-testid="stMainBlockContainer"] { padding-top: 2.5rem; }
+
+/* Masthead */
+.masthead h1 {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: clamp(2.6rem, 6vw, 4.25rem);
+  line-height: 0.9;
+  letter-spacing: -0.01em;
+  color: var(--navy);
+  margin: 0;
+  padding: 0;
+}
+.masthead p {
+  color: var(--slate);
+  font-size: 1rem;
+  margin: 0.5rem 0 0;
+}
+
+/* Scoreboard: the three numbers you check every morning */
+.scoreboard {
+  background: var(--navy);
+  border-radius: 10px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0.75rem 0 0.5rem;
+  box-shadow: inset 0 -4px 0 var(--orange);
+}
+.scoreboard .cell {
+  padding: 1.1rem 1.5rem 1.3rem;
+}
+.scoreboard .cell + .cell {
+  border-left: 1px solid rgba(185, 196, 214, 0.22);
+}
+.scoreboard .value {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: clamp(2.4rem, 5.5vw, 3.75rem);
+  line-height: 1;
+  color: var(--amber);
+  font-variant-numeric: tabular-nums;
+}
+.scoreboard .value small {
+  font-size: 0.45em;
+  font-weight: 700;
+  margin-left: 0.2em;
+  color: var(--board-label);
+}
+.scoreboard .label {
+  color: var(--board-label);
+  font-size: 0.95rem;
+  margin-top: 0.35rem;
+}
+.scoreboard .note {
+  color: var(--amber);
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin-top: 0.15rem;
+}
+
+/* Tabs read like a scoreboard's section names */
+[data-testid="stTab"] p {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.2rem;
+  letter-spacing: 0.01em;
+}
+
+/* Moves: one decision per line, orange rule for an add, navy for IR */
+.move {
+  background: #FFFFFF;
+  border: 1px solid #E1E6EE;
+  border-left: 5px solid var(--orange);
+  border-radius: 0 6px 6px 0;
+  padding: 0.85rem 1.1rem;
+  margin: 0 0 0.6rem;
+  max-width: 72ch;
+}
+.move.ir { border-left-color: var(--navy); }
+.move strong {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.45rem;
+  line-height: 1.1;
+  display: block;
+}
+.move span { color: var(--slate); }
+.move.quiet { border-left-color: #C9D2DE; }
+
+/* Body copy and captions stay a readable measure */
+[data-testid="stCaptionContainer"] { max-width: 80ch; }
+
+@media (max-width: 640px) {
+  [data-testid="stMainBlockContainer"] { padding-top: 1.25rem; }
+  .scoreboard .cell { padding: 0.8rem 0.75rem 1rem; }
+  .scoreboard .label { font-size: 0.8rem; }
+  .scoreboard .note { font-size: 0.78rem; }
+  [data-testid="stTab"] p { font-size: 1.05rem; }
+}

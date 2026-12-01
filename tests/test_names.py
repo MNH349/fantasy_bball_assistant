@@ -31,3 +31,10 @@ def test_matcher_does_not_match_unrelated_same_last():
     # Different first names that aren't prefixes must not collide.
     m = names.Matcher({"jaylen brown": "jb"})
     assert m.get("Jalen Brown") is None  # jaylen vs jalen: neither prefixes? 'jalen' not prefix of 'jaylen'
+
+
+def test_load_list_normalizes_and_skips_comments(tmp_path):
+    f = tmp_path / "core.txt"
+    f.write_text("# my core\nNikola Jokić\n\nJimmy Butler III  # keep\n")
+    assert names.load_list(f) == {"nikola jokic", "jimmy butler"}
+    assert names.load_list(tmp_path / "missing.txt") == set()

@@ -20,7 +20,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from config import REPORTS_DIR, UNTOUCHABLES_FILE, load_config, require_credentials  # noqa: E402
+from config import (  # noqa: E402
+    CORE_PLAYERS_FILE, REPORTS_DIR, UNTOUCHABLES_FILE, load_config, require_credentials,
+)
 from fba import (  # noqa: E402
     contracts, espn_client, inseason, inseason_report, names, planner, projections,
     ranking, schedule, scoring, stats_nba, storage, tonight, trades,
@@ -29,7 +31,7 @@ from fba import (  # noqa: E402
 # ESPN injury statuses that mean the player won't suit up this scoring period.
 INACTIVE = {"OUT", "SUSPENSION", "INJURY_RESERVE"}
 _ESPN_FIELDS = ("rostered_by", "is_mine", "injury", "positions", "lineup_slot", "espn_avg",
-                "espn_games", "espn_proj_avg", "waiver_until")
+                "espn_games", "espn_proj_avg", "waiver_until", "espn_id")
 
 
 def _resolve_scoring(cfg):
@@ -86,6 +88,14 @@ def _value_players(cfg, formula, period_start: str) -> tuple[list[dict], dict, d
     return rows, status, team_games
 
 
+def _injury_news(cfg, rows: list[dict]) -> dict[str, dict]:
+    """Teammates ESPN news names as picking up an injured/questionable player's minutes."""
+    hurt = [r for r in rows if r.get("espn_id") and (r.get("minutes") or 0) >= tonight.ROTATION_MINUTES
+            and (r.get("injury") in INACTIVE or r.get("injury") == "DAY_TO_DAY")]
+    news = espn_client.fetch_player_news(cfg, [r["espn_id"] for r in hurt])
+    return tonight.news_beneficiaries(rows, news)
+
+
 def main() -> None:
     cfg = load_config()
     require_credentials(cfg)
@@ -98,9 +108,10 @@ def main() -> None:
 
     rows, status, team_games = _value_players(cfg, formula, period_start)
 
-    print("Projecting the rest of the matchup night by night ...")
+    print("Reading injury news, projecting the rest of the matchup night by night ...")
+    news = _injury_news(cfg, rows)
     proj = tonight.nightly(rows, days, team_games, stats_nba.fetch_game_logs(use_cache=False),
-                           stats_nba.team_pace())
+                           stats_nba.team_pace(), news)
 
     storage.save_snapshot(rows, today_iso)
     rank, snap_day, prev_day = ranking.weekly_for(today_iso)
@@ -109,16 +120,20 @@ def main() -> None:
     my_team = status["my_team_name"]
     mine = [r for r in rows if r["is_mine"]]
     free = [r for r in rows if r["rostered_by"] is None and r["name"] in universe]
+    # Streaming isn't limited to the top 160: one more game beats an empty slot.
+    streamable = [r for r in rows if r["rostered_by"] is None]
     active_count = sum(1 for p in status["by_name"].values() if p["is_mine"] and p["lineup_slot"] != "IR")
 
     print("Planning streaming moves and finding trades ...")
-    plan = planner.plan_week(mine, free, proj, days, status["adds_used"], active_count)
-    ideas = trades.find(rows, my_team, universe, trades.load_untouchables(UNTOUCHABLES_FILE))
+    plan = planner.plan_week(mine, streamable, proj, days, status["adds_used"], active_count,
+                             names.load_list(CORE_PLAYERS_FILE))
+    ideas = trades.find(rows, my_team, universe, names.load_list(UNTOUCHABLES_FILE))
 
-    relevant = {r["name"] for r in mine} | {r["name"] for r in free}
+    relevant = ({r["name"] for r in mine} | {r["name"] for r in free} | {m["add"] for m in plan["moves"]}
+                | set(news))
     storage.save_extras(today_iso, {
         "date": today_iso, "my_team": my_team, "period": [period_start, period_end],
-        "plan": plan, "trades": ideas,
+        "plan": plan, "trades": ideas, "news": news,
         "tonight": {n: p for n, p in proj.items() if n in relevant},
     })
 
@@ -135,6 +150,8 @@ def main() -> None:
         print(f"  Move {name} to IR.")
     for m in todays:
         print(f"  Today: add {m['add']} ({m['add_team']}), drop {m['drop'] or '(open spot)'}  +{m['gain']:.0f}")
+    for mate, info in news.items():
+        print(f"  News: {mate} may pick up minutes ({info['injured']}: {info['headline'][:70]})")
 
 
 if __name__ == "__main__":

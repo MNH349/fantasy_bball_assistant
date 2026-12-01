@@ -171,6 +171,7 @@ def fetch_roster_status(cfg: Config, period_start: str, pool_size: int = 800) ->
             "espn_proj_avg": getattr(p, "projected_avg_points", 0.0) or 0.0,
             "pro_team": getattr(p, "proTeam", None),
             "waiver_until": None if rostered_by else waivers.get(p.name),
+            "espn_id": getattr(p, "playerId", None),
         }
 
     by_name: dict[str, dict] = {}
@@ -186,6 +187,19 @@ def fetch_roster_status(cfg: Config, period_start: str, pool_size: int = 800) ->
         "my_team_name": my_name,
         "adds_used": _adds_since(league, my_name, period_start) if my_name else 0,
     }
+
+
+def fetch_player_news(cfg: Config, espn_ids: list[int]) -> dict[str, list[dict]]:
+    """{player name: ESPN news items [{published, headline, story}]}, newest first.
+
+    One request per player, so pass only the players whose news matters (the
+    injured and questionable rotation players).
+    """
+    if not espn_ids:
+        return {}
+    players = get_league(cfg).player_info(playerId=list(espn_ids), include_news=True)
+    players = players if isinstance(players, list) else [players] if players else []
+    return {p.name: sorted(p.news or [], key=lambda n: n.get("published", ""), reverse=True) for p in players}
 
 
 def fetch_espn_projections(cfg: Config, pool_size: int = 800) -> dict[str, dict]:

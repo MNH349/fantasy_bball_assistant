@@ -31,7 +31,7 @@ NUDGE_PRIOR_GAMES = 5
 # changes get a short ramp: half weight on this season's minutes after 5 games.
 MINUTES_PRIOR_GAMES = 5
 FULL_SEASON = 82
-ESPN_ONLY_MIN_AVG = 18.0  # ignore deep-bench ESPN projections (fantasy pts/game)
+ESPN_ONLY_MIN_AVG = 12.0  # ignore deep-bench ESPN projections (fantasy pts/game)
 # Default availability for a player with no NBA history (true rookie).
 ROOKIE_DURABILITY = availability.projected_games([], None) / FULL_SEASON
 # Availability counts at half strength: each player's games-played rate is pulled

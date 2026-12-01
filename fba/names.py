@@ -72,3 +72,14 @@ class Matcher(Generic[T]):
             if len(first) >= 3 and (kfirst.startswith(first) or first.startswith(kfirst)):
                 return payload
         return None
+
+
+def load_list(path) -> set[str]:
+    """Normalized player names from a one-per-line file (# comments allowed).
+
+    Missing file -> empty set. Used for the untouchables and core-player lists.
+    """
+    if not path.exists():
+        return set()
+    lines = (line.split("#", 1)[0].strip() for line in path.read_text().splitlines())
+    return {normalize(line) for line in lines if line}

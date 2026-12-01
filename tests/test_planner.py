@@ -40,7 +40,7 @@ def _row(name, fpg, ros, positions="PG,SG,SF,PF,C,G,F,UT", **extra):
     return {"name": name, "value_fpg": fpg, "value_ros": ros, "positions": positions, **extra}
 
 
-def test_plan_fills_an_open_night_and_respects_the_threshold():
+def test_plan_spends_spare_adds_on_any_extra_game():
     days = ["2026-11-13", "2026-11-14"]
     mine = [_row(f"Core{i}", 30, 2000) for i in range(11)] + [_row("S1", 15, 900), _row("S2", 16, 950)]
     # Only 8 of mine play on the 13th, so 2 slots are open; S1/S2 don't play.
@@ -49,10 +49,11 @@ def test_plan_fills_an_open_night_and_respects_the_threshold():
     proj.update({"Hot": {days[0]: 30.0, days[1]: 30.0}, "Meh": {days[0]: 5.0, days[1]: 0.0}})
 
     plan = planner.plan_week(mine, free, proj, days, adds_used=5)
-    assert [m["add"] for m in plan["moves"]] == ["Hot"]     # Meh's +5 is under the bar
-    assert plan["moves"][0]["drop"] in ("S1", "S2")
-    assert plan["adds_left"] == 1
-    assert plan["open_slots_before"][days[0]] == 2 and plan["open_slots_after"][days[0]] == 1
+    # Adds don't carry over, so even Meh's +5 night is worth the last add.
+    assert [m["add"] for m in plan["moves"]] == ["Hot", "Meh"]
+    assert {m["drop"] for m in plan["moves"]} == {"S1", "S2"}
+    assert plan["adds_left"] == 0
+    assert plan["open_slots_before"][days[0]] == 2 and plan["open_slots_after"][days[0]] == 0
 
 
 def test_plan_waits_for_waivers_and_stops_at_zero_adds():
@@ -73,3 +74,25 @@ def test_out_core_player_goes_to_ir_first():
     mine[0]["injury"] = "OUT"
     plan = planner.plan_week(mine, [], {}, days, adds_used=0)
     assert plan["ir_moves"] == ["Core0"]
+
+
+def test_core_list_decides_the_streamer_spots():
+    days = ["2026-11-13"]
+    mine = [_row("Star", 45, 2400), _row("Keeper", 30, 1800), _row("Churn1", 25, 1500), _row("Churn2", 22, 1200)]
+    plan = planner.plan_week(mine, [], {}, days, adds_used=0, core_list={"star", "keeper"})
+    assert plan["streamers"] == ["Churn1", "Churn2"]
+
+
+def test_drops_follow_the_final_week_in_date_order():
+    days = ["2026-12-01", "2026-12-02", "2026-12-03"]
+    mine = [_row(f"Core{i}", 30, 2000) for i in range(9)] + [_row("S1", 15, 900)]
+    proj = {f"Core{i}": {d: 30.0 for d in days} for i in range(9)}
+    free = [_row("Early", 20, 1000), _row("Late", 35, 1100)]
+    proj.update({"Early": {days[0]: 20.0}, "Late": {days[2]: 35.0}})   # Late is picked first
+    core = {f"core{i}" for i in range(9)}       # one streamer spot (S1), roster full
+    plan = planner.plan_week(mine, free, proj, days, adds_used=5, active_count=13, core_list=core)
+    assert [m["add"] for m in plan["moves"]] == ["Early", "Late"]
+    held = "S1"
+    for m in plan["moves"]:                     # each move drops whoever holds the spot then
+        assert m["drop"] == held
+        held = m["add"]

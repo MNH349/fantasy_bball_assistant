@@ -66,7 +66,7 @@ def _plan_section(plan: dict, today: str) -> list[str]:
         lines.append(f"- ➕ **Add {m['add']}** ({m['add_team']}), {drop} — "
                      f"+{m['gain']:.0f} projected lineup points this week.")
     if not todays and not plan["ir_moves"]:
-        lines.append("- No move today — nothing clears the +8 point bar.")
+        lines.append("- No move today — no pickup adds lineup points today.")
     lines += ["", f"Open starting slots tonight: **{plan['open_slots_after'].get(today, 0)}**.", "",
               "## This week's streaming plan", ""]
     if plan["moves"]:
